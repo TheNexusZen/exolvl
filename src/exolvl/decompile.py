@@ -458,7 +458,7 @@ def _emit_actions(
 def _level_init_args(level: Exolvl) -> list[str]:
     local = level.local_level
     data = level.level_data
-    args = [repr(local.level_name), f"level_id={str(local.level_id)!r}"]
+    args = [repr(local.level_name), f"uuid={str(local.level_id)!r}"]
     if data.theme is not Theme.MOUNTAINS:
         args.append(f"theme={data.theme.value!r}")
     if data.laps != 1:

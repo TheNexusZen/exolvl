@@ -73,7 +73,7 @@ def test_decompile_scripts_variables_medals_and_uuid(tmp_path: pathlib.Path) -> 
     rebuilt_path = tmp_path / "rebuilt.exolvl"
     code = decompile(path, export_path=str(rebuilt_path))
 
-    assert f"level_id={level_id!r}" in code
+    assert f"uuid={level_id!r}" in code
     assert "author_time=1.234" in code
     assert "gold_medal_time=2.0" in code
     assert "silver_medal_time=3.0" in code
