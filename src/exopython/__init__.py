@@ -39,6 +39,7 @@ def init(title_or_settings: Any = None, **kwargs: Any) -> Level:
         title_or_settings = None
     level = Level.init(title_or_settings, **kwargs)
     set_level(level)
+    scripts.reset_functions()
     return level
 
 
@@ -46,6 +47,7 @@ def load(path: Any, compressed: Any = None) -> Level:
     """Load a level and make it the current level."""
     level = Level.load(path, compressed=compressed)
     set_level(level)
+    scripts.reset_functions()
     return level
 
 
@@ -53,6 +55,7 @@ def loads(data: bytes, compressed: Any = None) -> Level:
     """Load a level from bytes and make it the current level."""
     level = Level.from_bytes(data, compressed=compressed)
     set_level(level)
+    scripts.reset_functions()
     return level
 
 

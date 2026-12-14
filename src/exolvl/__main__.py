@@ -6,6 +6,7 @@ import argparse
 import sys
 from typing import Optional, Sequence
 
+from .decompile import decompile as decompile_level
 from .gzip import compress as gzip_compress
 from .gzip import extract as gzip_extract
 from .gzip import is_gzip
@@ -84,6 +85,20 @@ def _compress(path: str, output: str) -> int:
     return 0
 
 
+def _decompile(
+    path: str,
+    output: Optional[str] = None,
+    export_path: Optional[str] = None,
+    compress: Optional[bool] = None,
+) -> int:
+    code = decompile_level(path, output=output, export_path=export_path, compress=compress)
+    if output:
+        print(f"wrote {output}")
+    else:
+        print(code, end="")
+    return 0
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="exolvl", description="Inspect and convert Exoracer .exolvl files.")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -102,6 +117,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     compress.add_argument("file")
     compress.add_argument("output")
 
+    decompile_parser = subparsers.add_parser(
+        "decompile", help="convert a level into editable exopython code"
+    )
+    decompile_parser.add_argument("file")
+    decompile_parser.add_argument("-o", "--output", help="write Python code to this file")
+    decompile_parser.add_argument(
+        "--export",
+        dest="export_path",
+        help="path the generated code exports the rebuilt level to",
+    )
+    compression = decompile_parser.add_mutually_exclusive_group()
+    compression.add_argument("--compress", dest="compress", action="store_true", default=None)
+    compression.add_argument("--no-compress", dest="compress", action="store_false")
+
     args = parser.parse_args(argv)
     if args.command == "info":
         return _info(args.file)
@@ -111,6 +140,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return _extract(args.file, args.output)
     if args.command == "compress":
         return _compress(args.file, args.output)
+    if args.command == "decompile":
+        return _decompile(args.file, args.output, args.export_path, args.compress)
     parser.error(f"unknown command: {args.command}")
     return 2
 

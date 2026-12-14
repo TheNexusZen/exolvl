@@ -78,9 +78,10 @@ from .types import (
     Vec2,
 )
 from .builder import Level, ObjectBuilder
+from .decompile import decompile
 from . import exolegacy, exoscript, exovar
 
-__version__ = "2.0.0"
+__version__ = "0.1.0"
 
 
 def init(settings=None, **kwargs) -> Level:
@@ -117,6 +118,7 @@ __all__ = [
     "CsDateTime",
     "DynamicType",
     "EntityId",
+    "decompile",
     "Exolvl",
     "ExolvlError",
     "FunctionCall",

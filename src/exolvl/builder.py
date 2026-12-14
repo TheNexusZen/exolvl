@@ -80,6 +80,17 @@ def _to_timedelta(value: Any) -> timedelta:
 def _to_color(value: Any) -> Color:
     if isinstance(value, Color):
         return value
+    if isinstance(value, str):
+        text = value.strip().lstrip("#")
+        if len(text) in (6, 8):
+            try:
+                components = [int(text[index:index + 2], 16) / 255.0 for index in range(0, len(text), 2)]
+            except ValueError:
+                pass
+            else:
+                if len(components) == 3:
+                    components.append(1.0)
+                return Color(*components)
     if isinstance(value, (tuple, list)):
         if len(value) == 3:
             return Color(float(value[0]), float(value[1]), float(value[2]), 1.0)
@@ -159,10 +170,15 @@ class Level(Exolvl):
 
         if name in ("name", "level_name"):
             local.level_name = str(value)
-        elif name == "level_id":
+        elif name in ("level_id", "uuid", "level_uuid"):
             level_id = _to_uuid(value)
             local.level_id = level_id
             data.level_id = level_id
+        elif name in ("medals", "medal_times"):
+            if not isinstance(value, Mapping):
+                raise TypeError("medals must be a mapping")
+            for medal_name, medal_value in value.items():
+                self._apply_setting(medal_name, medal_value)
         elif name == "level_version":
             version = int(value)
             local.level_version = version
@@ -187,11 +203,29 @@ class Level(Exolvl):
             local.creation_date = _to_csdatetime(value)
         elif name in ("update_date", "updated"):
             local.update_date = _to_csdatetime(value)
-        elif name in ("author_time", "silver_medal_time", "gold_medal_time"):
+        elif name in (
+            "author_time",
+            "author",
+            "author_medal_time",
+            "silver_medal_time",
+            "silver",
+            "silver_time",
+            "gold_medal_time",
+            "gold",
+            "gold_time",
+        ):
+            target = {
+                "author": "author_time",
+                "author_medal_time": "author_time",
+                "silver": "silver_medal_time",
+                "silver_time": "silver_medal_time",
+                "gold": "gold_medal_time",
+                "gold_time": "gold_medal_time",
+            }.get(name, name)
             duration = _to_timedelta(value)
-            setattr(local, name, duration)
-            setattr(data, name, duration)
-        elif name == "author_lap_times":
+            setattr(local, target, duration)
+            setattr(data, target, duration)
+        elif name in ("author_lap_times", "author_laps"):
             durations = [_to_timedelta(item) for item in value]
             local.author_lap_times = durations
             data.author_lap_times = durations
@@ -202,7 +236,7 @@ class Level(Exolvl):
         elif name == "gravity":
             data.gravity = _to_vec2(value)
         elif name == "color_palette":
-            data.color_palette = [_to_color(item) for item in value]
+            data.color_palette = None if value is None else [_to_color(item) for item in value]
         elif name == "custom_background_color":
             data.custom_background_color = _to_color(value)
         elif name == "center_camera":
@@ -224,8 +258,102 @@ class Level(Exolvl):
             setattr(data, name, _to_color(value))
         elif name in ("custom_terrain_pattern_tiling", "custom_terrain_pattern_offset"):
             setattr(data, name, _to_vec2(value))
+        elif name in (
+            "under_decoration_tiles",
+            "background_decoration_tiles",
+            "terrain_tiles",
+            "floating_zone_tiles",
+            "object_tiles",
+            "foreground_decoration_tiles",
+            "scripts",
+        ):
+            setattr(data, name, [int(item) for item in value])
+        elif name in ("unknown1", "unknown2", "unknown3"):
+            setattr(data, name, bytes(value))
+        elif name in ("custom_terrain_pattern_id", "custom_terrain_blend_mode"):
+            setattr(data, name, int(value))
+        elif name in (
+            "custom_terrain_border_thickness",
+            "custom_terrain_border_corner_radius",
+            "custom_terrain_friction",
+        ):
+            setattr(data, name, float(value))
+        elif name in ("custom_terrain_round_reflex_angles", "custom_terrain_round_collider"):
+            setattr(data, name, bool(value))
         else:
             raise ValueError(f"unknown level setting: {key!r}")
+
+    def medals(
+        self,
+        author: Any = None,
+        gold: Any = None,
+        silver: Any = None,
+        *,
+        author_laps: Any = None,
+    ) -> "Level":
+        """Set medal times. Durations may be seconds or ``MM:SS.mmm`` strings."""
+        if author is not None:
+            self._apply_setting("author_time", author)
+        if gold is not None:
+            self._apply_setting("gold_medal_time", gold)
+        if silver is not None:
+            self._apply_setting("silver_medal_time", silver)
+        if author_laps is not None:
+            self._apply_setting("author_lap_times", author_laps)
+        return self
+
+    def set_uuid(self, value: Any) -> "Level":
+        """Set the level UUID, so Exoracer can offer to overwrite the same level."""
+        self._apply_setting("level_id", value)
+        return self
+
+    @property
+    def uuid(self) -> _uuid.UUID:
+        return self.local_level.level_id
+
+    @uuid.setter
+    def uuid(self, value: Any) -> None:
+        self._apply_setting("level_id", value)
+
+    def set_layers(self, layers: Any) -> "Level":
+        """Replace the level's layer list exactly."""
+        self.level_data.layers = list(layers)
+        return self
+
+    def CreateLayer(
+        self,
+        name: str = "",
+        *,
+        layer_id: Optional[int] = None,
+        foreground_type: int = 0,
+        parallax: Any = (0.0, 0.0),
+        selected: bool = False,
+        invisible: bool = False,
+        locked: bool = False,
+        fixed_size: bool = False,
+        children: Any = (),
+    ) -> Layer:
+        """Create or update a layer and return it."""
+        if layer_id is None:
+            layer_id = max((layer.layer_id for layer in self.level_data.layers), default=0) + 1
+        layer = next(
+            (layer for layer in self.level_data.layers if layer.layer_id == int(layer_id)),
+            None,
+        )
+        if layer is None:
+            layer = Layer(layer_id=int(layer_id))
+            self.level_data.layers.append(layer)
+        layer.layer_name = str(name)
+        layer.foreground_type = int(foreground_type)
+        layer.parallax = _to_vec2(parallax)
+        layer.selected = bool(selected)
+        layer.invisible = bool(invisible)
+        layer.locked = bool(locked)
+        layer.fixed_size = bool(fixed_size)
+        layer.children = [int(child) for child in children]
+        return layer
+
+    create_layer = CreateLayer
 
     @property
     def objects(self) -> list[Object]:

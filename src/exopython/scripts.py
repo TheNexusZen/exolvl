@@ -31,6 +31,7 @@ from exolvl.types.script import (
     NovaValue,
     Parameter,
     StaticType,
+    Variable,
 )
 
 from . import variables as V
@@ -38,6 +39,11 @@ from ._context import get_level
 
 _MISSING = object()
 _FUNCTIONS: dict[int, "Function"] = {}
+
+
+def reset_functions() -> None:
+    """Forget functions registered for the previous level."""
+    _FUNCTIONS.clear()
 _fallback_script_id = 1000
 
 _ACTION_SCHEMAS: dict[str, tuple[tuple[str, str], ...]] = {
@@ -214,7 +220,7 @@ def _to_nova(value: Any, marker: Optional[V.Type] = None) -> NovaValue:
     return V.coerce(value).to_nova()
 
 
-def _make_action(name: str, wait: bool = False, **fields: Any) -> Action:
+def _make_action(name: str, wait: bool = False, closed: bool = False, **fields: Any) -> Action:
     try:
         schema = _ACTION_SCHEMAS[name]
     except KeyError as exc:
@@ -246,7 +252,7 @@ def _make_action(name: str, wait: bool = False, **fields: Any) -> Action:
         else:
             raise AssertionError(f"unknown field spec: {spec}")
     return Action(
-        closed=False,
+        closed=bool(closed),
         wait=bool(wait),
         action_type=ActionType.create(name, **coerced),
     )
@@ -354,6 +360,7 @@ def func(fn: Any = None, *, name: Optional[str] = None) -> Any:
             script_id=_next_script_id(level),
             script_name=script_name,
             is_function=True,
+            condition=V.Bool.to_nova(True),
             parameters=parameters,
             actions=result.actions,
         )
@@ -393,6 +400,7 @@ def function(arguments: Any = None, name: Optional[str] = None, **kwargs: Any) -
         script_id=_next_script_id(level),
         script_name=name or "function",
         is_function=True,
+        condition=V.Bool.to_nova(True),
         parameters=parameters,
     )
     result = Function(script.script_name, script, parameters)
@@ -407,12 +415,12 @@ class Block:
     def __init__(self) -> None:
         self.actions: list[Action] = []
 
-    def _add(self, name: str, wait: bool = False, **fields: Any) -> "Block":
-        self.actions.append(_make_action(name, wait=wait, **fields))
+    def _add(self, name: str, wait: bool = False, closed: bool = False, **fields: Any) -> "Block":
+        self.actions.append(_make_action(name, wait=wait, closed=closed, **fields))
         return self
 
-    def action(self, name: str, wait: bool = False, **fields: Any) -> "Block":
-        return self._add(name, wait=wait, **fields)
+    def action(self, name: str, wait: bool = False, closed: bool = False, **fields: Any) -> "Block":
+        return self._add(name, wait=wait, closed=closed, **fields)
 
     def move(
         self,
@@ -565,22 +573,74 @@ class Block:
             easing=easing,
         )
 
-    def call(self, function: Function, *args: Any, wait: bool = False, **kwargs: Any) -> "Block":
+    def call(
+        self,
+        function: Function,
+        *args: Any,
+        wait: bool = False,
+        closed: bool = False,
+        **kwargs: Any,
+    ) -> "Block":
         return self._add(
             "RunFunction",
             wait=wait,
+            closed=closed,
             function=_build_function_call(function, args, kwargs),
         )
 
-    def repeat(self, count: Any, block: "Block") -> "Block":
-        return self._add("Repeat", actions=block.actions, count=count)
+    def call_id(
+        self,
+        script_id: int,
+        params: Any = (),
+        wait: bool = False,
+        closed: bool = False,
+    ) -> "Block":
+        """Call a function script by id, preserving raw parameter ids."""
+        call = FunctionCall(
+            int(script_id),
+            [
+                CallParameter(int(parameter_id), _to_nova(value))
+                for parameter_id, value in params
+            ],
+        )
+        return self._add("RunFunction", wait=wait, closed=closed, function=call)
 
-    def repeat_while(self, condition: Any, block: "Block") -> "Block":
-        return self._add("RepeatWhile", actions=block.actions, condition=condition)
+    def repeat(
+        self,
+        count: Any,
+        block: "Block",
+        wait: bool = False,
+        closed: bool = False,
+    ) -> "Block":
+        return self._add("Repeat", wait=wait, closed=closed, actions=block.actions, count=count)
 
-    def if_(self, condition: Any, if_block: "Block", else_block: Optional["Block"] = None) -> "Block":
+    def repeat_while(
+        self,
+        condition: Any,
+        block: "Block",
+        wait: bool = False,
+        closed: bool = False,
+    ) -> "Block":
+        return self._add(
+            "RepeatWhile",
+            wait=wait,
+            closed=closed,
+            actions=block.actions,
+            condition=condition,
+        )
+
+    def if_(
+        self,
+        condition: Any,
+        if_block: "Block",
+        else_block: Optional["Block"] = None,
+        wait: bool = False,
+        closed: bool = False,
+    ) -> "Block":
         return self._add(
             "ConditionBlock",
+            wait=wait,
+            closed=closed,
             condition=condition,
             if_actions=if_block.actions,
             else_actions=else_block.actions if else_block is not None else [],
@@ -790,13 +850,25 @@ def _attach_functions(action: Action, level: Any) -> None:
 
 
 class ScriptBuilder:
-    """A chainable builder for a non-function NovaScript."""
+    """A chainable builder for a NovaScript."""
 
-    def __init__(self, name: str, level: Any = None) -> None:
+    def __init__(
+        self,
+        name: str,
+        level: Any = None,
+        *,
+        is_function: bool = False,
+        activation_count: int = 0,
+        condition: Any = True,
+        script_id: Optional[int] = None,
+    ) -> None:
         self._level = level
         self._script = NovaScript(
-            script_id=_next_script_id(level),
+            script_id=_next_script_id(level) if script_id is None else int(script_id),
             script_name=str(name),
+            is_function=bool(is_function),
+            activation_count=int(activation_count),
+            condition=_to_nova(condition, V.Bool),
         )
 
     @property
@@ -813,12 +885,68 @@ class ScriptBuilder:
         self._script.activation_count = int(count)
         return self
 
-    def repeat(self, count: Any, block: Block) -> "ScriptBuilder":
-        self._script.actions.append(_make_action("Repeat", actions=block.actions, count=count))
+    def condition(self, value: Any) -> "ScriptBuilder":
+        self._script.condition = _to_nova(value, V.Bool)
         return self
 
-    def action(self, name: str, wait: bool = False, **fields: Any) -> "ScriptBuilder":
-        self._script.actions.append(_make_action(name, wait=wait, **fields))
+    def repeat(
+        self,
+        count: Any,
+        block: Block,
+        wait: bool = False,
+        closed: bool = False,
+    ) -> "ScriptBuilder":
+        self._script.actions.append(
+            _make_action("Repeat", wait=wait, closed=closed, actions=block.actions, count=count)
+        )
+        return self
+
+    def repeat_while(
+        self,
+        condition: Any,
+        block: Block,
+        wait: bool = False,
+        closed: bool = False,
+    ) -> "ScriptBuilder":
+        self._script.actions.append(
+            _make_action(
+                "RepeatWhile",
+                wait=wait,
+                closed=closed,
+                actions=block.actions,
+                condition=condition,
+            )
+        )
+        return self
+
+    def if_(
+        self,
+        condition: Any,
+        if_block: Block,
+        else_block: Optional[Block] = None,
+        wait: bool = False,
+        closed: bool = False,
+    ) -> "ScriptBuilder":
+        self._script.actions.append(
+            _make_action(
+                "ConditionBlock",
+                wait=wait,
+                closed=closed,
+                condition=condition,
+                if_actions=if_block.actions,
+                else_actions=else_block.actions if else_block is not None else [],
+            )
+        )
+        return self
+
+    def action(
+        self,
+        name: str,
+        wait: bool = False,
+        closed: bool = False,
+        **fields: Any,
+    ) -> "ScriptBuilder":
+        self._script.actions.append(_make_action(name, wait=wait, closed=closed, **fields))
         return self
 
     def var(self, name: str, static_type: Any = "int", initial: Any = 0) -> V.Var:
@@ -830,6 +958,45 @@ class ScriptBuilder:
             variable.variable_id = variable.variable.variable_id
         self._script.variables.append(variable.variable)
         return variable
+
+    def param(
+        self,
+        name: str,
+        static_type: Any,
+        default: Any = None,
+        *,
+        parameter_id: Optional[int] = None,
+    ) -> Parameter:
+        marker = _resolve_marker(static_type)
+        if parameter_id is None:
+            parameter_id = max(
+                (parameter.parameter_id for parameter in self._script.parameters),
+                default=-1,
+            ) + 1
+        default_nova = _to_nova(default, marker) if default is not None else marker.to_nova()
+        parameter = Parameter(int(parameter_id), str(name), marker.static_type, default_nova)
+        self._script.parameters.append(parameter)
+        return parameter
+
+    def local(
+        self,
+        name: str,
+        static_type: Any,
+        initial: Any = 0,
+        *,
+        variable_id: Optional[int] = None,
+    ) -> Variable:
+        marker = _resolve_marker(static_type)
+        variable = V.local_var(name, marker, initial)
+        if variable_id is not None:
+            variable.variable.variable_id = int(variable_id)
+            variable.variable_id = int(variable_id)
+        used = {item.variable_id for item in self._script.variables}
+        if variable.variable_id in used:
+            variable.variable.variable_id = max(used, default=-1) + 1
+            variable.variable_id = variable.variable.variable_id
+        self._script.variables.append(variable.variable)
+        return variable.variable
 
     def pack(self, level: Any = None) -> NovaScript:
         target = level if level is not None else (self._level or get_level(required=True))
@@ -847,9 +1014,23 @@ class ScriptBuilder:
         return self._script
 
 
-def create(name: str) -> ScriptBuilder:
-    """Start a new non-function script."""
-    return ScriptBuilder(name, get_level())
+def create(
+    name: str,
+    *,
+    is_function: bool = False,
+    activation_count: int = 0,
+    condition: Any = True,
+    script_id: Optional[int] = None,
+) -> ScriptBuilder:
+    """Start a new script. Pass ``is_function=True`` for a function script."""
+    return ScriptBuilder(
+        name,
+        get_level(),
+        is_function=is_function,
+        activation_count=activation_count,
+        condition=condition,
+        script_id=script_id,
+    )
 
 
 def block() -> Block:

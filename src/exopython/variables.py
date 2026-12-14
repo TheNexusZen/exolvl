@@ -12,7 +12,7 @@ from typing import Any, Optional
 from exolvl.types.level import Object as ObjectValue
 from exolvl.types.primitives import Color as ColorValue
 from exolvl.types.primitives import Vec2
-from exolvl.types.script import DynamicType, NovaValue, StaticType, Variable
+from exolvl.types.script import DynamicType, NovaValue, Parameter, StaticType, Variable
 
 from ._context import get_level
 
@@ -94,6 +94,8 @@ class Type:
     def to_nova(self, value: Any = _MISSING) -> NovaValue:
         if value is _MISSING:
             value = self.default
+        if isinstance(value, NovaValue):
+            return value
         return self._converter(value)
 
     def constant(self, value: Any) -> "Const":
@@ -494,6 +496,119 @@ def _make_unary(value: Any, op: str) -> Expr:
     raise TypeError(f"unsupported unary operator {op!r}")
 
 
+def _resolve_static(value: Any) -> StaticType:
+    if isinstance(value, StaticType):
+        return value
+    if isinstance(value, Type):
+        return value.static_type
+    if isinstance(value, str):
+        key = value.strip().split(".")[-1]
+        if key in TYPE_BY_NAME:
+            return TYPE_BY_NAME[key].static_type
+    if isinstance(value, int) and not isinstance(value, bool):
+        return StaticType(value)
+    raise TypeError(f"unknown script type: {value!r}")
+
+
+def as_nova(value: Any) -> NovaValue:
+    """Convert a Python value, expression or NovaValue into a NovaValue."""
+    if isinstance(value, NovaValue):
+        return value
+    if isinstance(value, Expr):
+        return value.to_nova()
+    return coerce(value).to_nova()
+
+
+def nova(dynamic_type: Any, **fields: Any) -> NovaValue:
+    """Build a NovaValue, converting color/vector/sub-value fields."""
+    if not isinstance(dynamic_type, DynamicType):
+        dynamic_type = DynamicType(int(dynamic_type))
+    if "color_value" in fields:
+        fields["color_value"] = parse_color(fields["color_value"])
+    if "vector_value" in fields:
+        fields["vector_value"] = parse_vec2(fields["vector_value"])
+    if "sub_values" in fields and fields["sub_values"] is not None:
+        fields["sub_values"] = [as_nova(item) for item in fields["sub_values"]]
+    return NovaValue(dynamic_type=dynamic_type, **fields)
+
+
+def expr(dynamic_type: Any, *args: Any) -> NovaValue:
+    """Build a NovaValue expression from sub-values."""
+    return nova(dynamic_type, sub_values=[as_nova(arg) for arg in args])
+
+
+def variable_ref(variable_id: int, static_type: Any) -> NovaValue:
+    return _ref_nova(_resolve_static(static_type), int(variable_id), parameter=False)
+
+
+def parameter_ref(parameter_id: int, static_type: Any) -> NovaValue:
+    return _ref_nova(_resolve_static(static_type), int(parameter_id), parameter=True)
+
+
+def const_bool(value: Any) -> NovaValue:
+    return NovaValue.new_bool(bool(value))
+
+
+def const_int(value: Any) -> NovaValue:
+    return NovaValue.new_int(int(value))
+
+
+def const_float(value: Any) -> NovaValue:
+    return NovaValue.new_float(float(value))
+
+
+def const_string(value: Any) -> NovaValue:
+    return NovaValue.new_string(str(value))
+
+
+def const_color(value: Any) -> NovaValue:
+    return NovaValue.new_color(parse_color(value))
+
+
+def const_vector(value: Any) -> NovaValue:
+    return NovaValue.new_vector(parse_vec2(value))
+
+
+def const_object(value: Any) -> NovaValue:
+    return NovaValue(dynamic_type=DynamicType.ObjectConstant, int_value=_object_id(value))
+
+
+def const_object_set(values: Any) -> NovaValue:
+    return NovaValue.new_int_list(_object_ids(values), DynamicType.ObjectSetConstant)
+
+
+def const_sound(value: Any) -> NovaValue:
+    return NovaValue(dynamic_type=DynamicType.SoundConstant, int_value=int(value))
+
+
+def const_music(value: Any) -> NovaValue:
+    return NovaValue(dynamic_type=DynamicType.MusicConstant, int_value=int(value))
+
+
+def const_transition(value: Any) -> NovaValue:
+    return NovaValue(dynamic_type=DynamicType.TransitionConstant, int_value=int(value))
+
+
+def const_easing(value: Any) -> NovaValue:
+    return NovaValue(dynamic_type=DynamicType.EasingConstant, int_value=int(value))
+
+
+def const_sprite(value: Any) -> NovaValue:
+    return NovaValue(dynamic_type=DynamicType.SpriteConstant, string_value=str(value))
+
+
+def const_script(value: Any) -> NovaValue:
+    return NovaValue(dynamic_type=DynamicType.ScriptConstant, int_value=int(value))
+
+
+def const_layer(value: Any) -> NovaValue:
+    return NovaValue(dynamic_type=DynamicType.LayerConstant, int_value=int(value))
+
+
+def const_prefab(value: Any) -> NovaValue:
+    return NovaValue(dynamic_type=DynamicType.PrefabConstant, int_value=int(value))
+
+
 def local_var(name: str, type_: Type, initial: Any = _MISSING) -> Var:
     """Create a script-local variable expression (not a global variable)."""
     return Var(name, type_, initial, register=False)
@@ -525,8 +640,33 @@ __all__ = [
     "UnaryOp",
     "Var",
     "Vector",
+    "Parameter",
+    "NovaValue",
+    "StaticType",
+    "DynamicType",
+    "as_nova",
     "coerce",
+    "const_bool",
+    "const_color",
+    "const_easing",
+    "const_float",
+    "const_int",
+    "const_layer",
+    "const_music",
+    "const_object",
+    "const_object_set",
+    "const_prefab",
+    "const_script",
+    "const_sound",
+    "const_sprite",
+    "const_string",
+    "const_transition",
+    "const_vector",
+    "expr",
     "local_var",
+    "nova",
+    "parameter_ref",
+    "variable_ref",
     "parse_color",
     "parse_vec2",
 ]

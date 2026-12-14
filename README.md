@@ -1,21 +1,28 @@
-# exopython
+# exolvl
 
-A Tkinter-style builder for **Exoracer** levels, with a bundled low-level
-binary reader/writer (`exolvl`) ported from the Rust crate
-[sillisia/exolvl](https://github.com/sillisia/exolvl).
+An Exoracer `.exolvl` level library for Python. The `exolvl` distribution
+contains two importable packages:
+
+- `exolvl` - the low-level binary reader/writer, ported from the Rust crate
+  [sillisia/exolvl](https://github.com/sillisia/exolvl)
+- `exopython` - a Tkinter-style builder and a decompiler that turns a level
+  back into editable Python code
+
+Highlights:
 
 - `exopython.init(...)`, `CreateObj(...).settings(...).pack()` and `export(...)`
 - Declarative NovaScript builders: `@exoscript.func`, `exoscript.create(...)`,
   `exoscript.block()`
 - Typed variables and expressions: `exovar.Int("count", 0)`, `count + 1`
-- Low-level `exolvl` API for reading/writing the whole binary format
+- Decompile existing levels into readable `exopython` code
+- Medal times (author, gold, silver) and a stable level UUID
 - Byte-for-byte round-trip of existing files
 - Optional Pillow helpers and a small command line interface
 
 ## Installation
 
 ```bash
-pip install exopython
+pip install exolvl
 ```
 
 From a checkout:
@@ -102,6 +109,31 @@ exovar.Vector("v", (0, 0)) + (1, 2)
 Type markers (`exovar.Int`, `exovar.Float`, `exovar.Bool`, `exovar.String`,
 `exovar.Color`, `exovar.Vector`, `exovar.Object`, `exovar.ObjectSet`, ...) are
 also used as parameter annotations.
+
+## Decompile a level
+
+```python
+import exolvl
+
+code = exolvl.decompile("level.exolvl", output="level.py")
+```
+
+The generated script rebuilds the level settings, layers, objects, global
+variables and NovaScripts using the `exopython` API. Running it exports a new
+`.exolvl` file:
+
+```bash
+python level.py
+```
+
+`exolvl.decompile(...)` also accepts raw bytes, an `Exolvl` instance, or a
+file-like object. Pass `export_path=...` to choose the output path used inside
+the generated script, and `compress=False` to write an uncompressed level.
+
+The decompiler is lossless for the bundled sample levels: loading the rebuilt
+file produces the same bytes as the original. Unknown fields and unknown
+action types are preserved through `exovar.nova(...)` and generic
+`.action(...)` calls.
 
 ## Low-level API (`exolvl`)
 
@@ -195,14 +227,40 @@ level.settings({
 level.settings(disable_replays=True)
 ```
 
-Supported keys include `name`, `level_id`, `level_version`,
+Supported keys include `name`, `level_id` (alias `uuid`), `level_version`,
 `serialization_version`, `laps`, `theme`, `private`, `nova_level`,
-`thumbnail`, `creation_date`, `update_date`, `author_time`,
-`author_lap_times`, `silver_medal_time`, `gold_medal_time`, `default_music`,
-`music_ids`, `gravity`, `color_palette`, `custom_background_color`,
-`center_camera`, `allow_direction_change`, `disable_replays`,
-`disable_revive_pads`, `disable_start_animation`, `enable_sensors`,
-`disable_screen_rotation`.
+`thumbnail`, `creation_date`, `update_date`, `author_time` (alias `author`),
+`author_lap_times` (alias `author_laps`), `silver_medal_time` (alias
+`silver`), `gold_medal_time` (alias `gold`), `default_music`, `music_ids`,
+`gravity`, `color_palette`, `custom_background_color`, `center_camera`,
+`allow_direction_change`, `disable_replays`, `disable_revive_pads`,
+`disable_start_animation`, `enable_sensors`, `disable_screen_rotation`, the
+`custom_terrain_*` family, the decoration/tile id lists, `scripts`, and the
+preserved `unknown1`/`unknown2`/`unknown3` byte fields.
+
+### Medal times and stable UUIDs
+
+```python
+level = exo.init("My level", uuid="11111111-2222-3333-4444-555555555555")
+level.medals(author="0:12.345", gold=15.0, silver=20.0)
+```
+
+`author`, `gold` and `silver` accept seconds or `MM:SS.mmm` strings. The same
+values are available as settings keys:
+
+```python
+level.settings({
+    "uuid": "11111111-2222-3333-4444-555555555555",
+    "author_time": 12.345,
+    "gold_medal_time": 15.0,
+    "silver_medal_time": 20.0,
+    "author_lap_times": [4.0, 4.0, 4.345],
+})
+```
+
+Reusing the same UUID is how Exoracer recognises an existing level and offers
+to overwrite it. Loaded levels keep their UUID automatically; `exo.init(...)`
+generates a new one unless you pass `uuid=` or `level_id=`.
 
 ### Scripts and variables
 
@@ -304,6 +362,7 @@ exolvl info level.exolvl          # print a summary
 exolvl roundtrip level.exolvl     # verify a byte-for-byte round-trip
 exolvl extract level.exolvl raw.bin
 exolvl compress raw.bin level.exolvl
+exolvl decompile level.exolvl -o level.py
 ```
 
 ## Compatibility notes

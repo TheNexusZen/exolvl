@@ -3,15 +3,15 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "exopython"
-version = "2.0.0"
-description = "Tkinter-style builder and binary reader/writer for Exoracer levels."
+name = "exolvl"
+version = "0.1.0"
+description = "Read, write, build and decompile Exoracer levels."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE-MIT"]
 authors = [{ name = "exolvl contributors" }]
-keywords = ["exoracer", "exolvl", "exopython", "gamedev", "parser", "binary-format"]
+keywords = ["exoracer", "exolvl", "exopython", "gamedev", "parser", "binary-format", "decompiler"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -32,7 +32,7 @@ exolvl = "exolvl.__main__:main"
 exopython = "exolvl.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/TheNexusZen/ExoPython"
+Homepage = "https://github.com/TheNexusZen/exolvl"
 Upstream = "https://github.com/sillisia/exolvl"
 
 [tool.setuptools.packages.find]

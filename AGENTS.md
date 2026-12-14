@@ -1,21 +1,23 @@
 # Repository notes
 
 `exolvl` is a pure-Python port of the Rust crate https://github.com/sillisia/exolvl.
-The distribution is named `exopython` and bundles both the `exolvl` low-level
-package and the `exopython` DSL. PyPI `exopython` currently points at the
-existing TheNexusZen/ExoPython project (1.1.6); this tree is version 2.0.0.
+The distribution is named `exolvl` and bundles both the `exolvl` low-level
+package and the `exopython` DSL. It is published from
+https://github.com/TheNexusZen/exolvl and is version 0.1.0.
 
 ## Layout
 
 - `src/exolvl/` - the package (src layout, PEP 621 `pyproject.toml`)
 - `src/exolvl/types/` - data types mirroring the Rust modules
 - `src/exolvl/builder.py` - `Level` / `ObjectBuilder` Tkinter-style facade
+- `src/exolvl/decompile.py` - level -> `exopython` source code decompiler
 - `src/exolvl/exoscript.py`, `exovar.py`, `exolegacy.py` - low-level script/variable builders
 - `src/exopython/` - user-facing DSL (`init`, `CreateObj`, `scripts`, `variables`)
 - `src/exopython/scripts.py` - `@func`, `function(dict)`, `create`, `block`
 - `src/exopython/variables.py` - type markers, `Var`, expressions
 - `src/exopython/_context.py` - current-level state used by module-level helpers
 - `tests/data/` - upstream `.exolvl` sample files used for round-trip tests
+- `tests/test_decompile.py` - decompile -> exec -> byte-for-byte round-trip tests
 
 ## Commands
 
@@ -24,6 +26,7 @@ pip install -e ".[dev]"
 python -m pytest -q
 python -m build
 python -m exolvl info tests/data/1.exolvl
+python -m exolvl decompile tests/data/1.exolvl -o /tmp/1.py
 ```
 
 ## Invariants
@@ -43,3 +46,11 @@ python -m exolvl info tests/data/1.exolvl
 - `@exoscript.func` inspects annotations (`exovar.ObjectSet`, etc.) and builds a
   function `NovaScript`; `exoscript.function(dict)` is the builder equivalent.
 - Variable and parameter references use the id in `NovaValue.int_value`.
+- The decompiler must keep its output executable and byte-for-byte lossless for
+  every file in `tests/data/`; run `tests/test_decompile.py` after changes.
+- Level UUIDs live in both `local_level.level_id` and `level_data.level_id`;
+  setting one must set the other.
+- Medal aliases (`author`, `gold`, `silver`) map to `author_time`,
+  `gold_medal_time` and `silver_medal_time`; `medals()` sets all three.
+- `exopython.init()` and `load()` clear the per-level function registry so a
+  decompiled script cannot reattach functions from a previous level.
