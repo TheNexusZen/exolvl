@@ -1,4 +1,4 @@
-include LICENSE-MIT
+include LICENSE
 include README.md
 recursive-include src/exolvl py.typed
 recursive-include tests *.py

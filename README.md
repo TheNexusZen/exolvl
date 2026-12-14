@@ -375,4 +375,4 @@ exolvl decompile level.exolvl -o level.py
 
 ## License
 
-MIT license. See [LICENSE-MIT](LICENSE-MIT) for the full text.
+MIT license. See [LICENSE](LICENSE) for the full text.
