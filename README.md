@@ -316,9 +316,4 @@ exolvl compress raw.bin level.exolvl
 
 ## License
 
-Licensed under either of
-
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT license ([LICENSE-MIT](LICENSE-MIT))
-
-at your option. This is the same dual license as the upstream Rust crate.
+MIT license. See [LICENSE-MIT](LICENSE-MIT) for the full text.
