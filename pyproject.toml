@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "exopython"
+version = "2.0.0"
+description = "Tkinter-style builder and binary reader/writer for Exoracer levels."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
+authors = [{ name = "exolvl contributors" }]
+keywords = ["exoracer", "exolvl", "exopython", "gamedev", "parser", "binary-format"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Games/Entertainment",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+images = ["Pillow>=9.0"]
+dev = ["pytest>=7.0", "build>=1.0"]
+
+[project.scripts]
+exolvl = "exolvl.__main__:main"
+exopython = "exolvl.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/sillisia/exolvl"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+exolvl = ["py.typed"]
+exopython = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

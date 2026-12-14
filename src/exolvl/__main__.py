@@ -1,0 +1,119 @@
+"""Command line interface for :mod:`exolvl`."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from typing import Optional, Sequence
+
+from .gzip import compress as gzip_compress
+from .gzip import extract as gzip_extract
+from .gzip import is_gzip
+from .types.exolvl import Exolvl
+
+
+def _format_duration(value) -> str:
+    total = value.total_seconds()
+    minutes, seconds = divmod(total, 60)
+    return f"{int(minutes)}:{seconds:06.3f}"
+
+
+def _info(path: str) -> int:
+    with open(path, "rb") as handle:
+        raw = handle.read()
+    level = Exolvl.from_bytes(raw)
+    local = level.local_level
+    data = level.level_data
+
+    print(f"file:                 {path}")
+    print(f"name:                 {local.level_name}")
+    print(f"level id:             {local.level_id}")
+    print(f"level version:        {local.level_version}")
+    print(f"serialization version:{local.serialization_version:>4}")
+    print(f"theme:                {data.theme.value}")
+    print(f"laps:                 {data.laps}")
+    print(f"author time:          {_format_duration(data.author_time)}")
+    print(f"silver time:          {_format_duration(data.silver_medal_time)}")
+    print(f"gold time:            {_format_duration(data.gold_medal_time)}")
+    print(f"objects:              {len(data.objects)}")
+    print(f"layers:               {len(data.layers)}")
+    print(f"prefabs:              {len(data.prefabs)}")
+    print(f"brushes:              {len(data.brushes)}")
+    print(f"patterns:             {len(data.patterns)}")
+    print(f"nova scripts:         {len(data.nova_scripts)}")
+    print(f"global variables:     {len(data.global_variables)}")
+    print(f"compressed:           {is_gzip(raw)}")
+    print(f"size on disk:         {len(raw)} bytes")
+    print(f"decompressed size:    {len(level.to_bytes())} bytes")
+    return 0
+
+
+def _roundtrip(path: str) -> int:
+    with open(path, "rb") as handle:
+        raw = handle.read()
+    original = gzip_extract(raw) if is_gzip(raw) else raw
+    level = Exolvl.read(original)
+    written = level.to_bytes()
+    if written == original:
+        print(f"OK    {path} ({len(original)} bytes)")
+        return 0
+    position = next((i for i, (a, b) in enumerate(zip(original, written)) if a != b), None)
+    print(f"DIFF  {path}: original {len(original)} bytes, written {len(written)} bytes")
+    if position is not None:
+        print(f"      first difference at byte {position}")
+    return 1
+
+
+def _extract(path: str, output: str) -> int:
+    with open(path, "rb") as handle:
+        raw = handle.read()
+    data = gzip_extract(raw) if is_gzip(raw) else raw
+    with open(output, "wb") as handle:
+        handle.write(data)
+    print(f"wrote {len(data)} bytes to {output}")
+    return 0
+
+
+def _compress(path: str, output: str) -> int:
+    with open(path, "rb") as handle:
+        raw = handle.read()
+    data = gzip_extract(raw) if is_gzip(raw) else raw
+    with open(output, "wb") as handle:
+        handle.write(gzip_compress(data))
+    print(f"wrote {output}")
+    return 0
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = argparse.ArgumentParser(prog="exolvl", description="Inspect and convert Exoracer .exolvl files.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    info = subparsers.add_parser("info", help="print a summary of a level")
+    info.add_argument("file")
+
+    roundtrip = subparsers.add_parser("roundtrip", help="check that a level round-trips byte for byte")
+    roundtrip.add_argument("file")
+
+    extract = subparsers.add_parser("extract", help="decompress a .exolvl file")
+    extract.add_argument("file")
+    extract.add_argument("output")
+
+    compress = subparsers.add_parser("compress", help="gzip compress a raw level file")
+    compress.add_argument("file")
+    compress.add_argument("output")
+
+    args = parser.parse_args(argv)
+    if args.command == "info":
+        return _info(args.file)
+    if args.command == "roundtrip":
+        return _roundtrip(args.file)
+    if args.command == "extract":
+        return _extract(args.file, args.output)
+    if args.command == "compress":
+        return _compress(args.file, args.output)
+    parser.error(f"unknown command: {args.command}")
+    return 2
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())

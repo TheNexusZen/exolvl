@@ -1,0 +1,176 @@
+"""Read and write Exoracer level (``.exolvl``) files.
+
+Quick start::
+
+    import exolvl
+
+    level = exolvl.load("level.exolvl")
+    print(level.local_level.level_name)
+
+    level.CreateObj("terrain", (0, -2)).settings({"Box": (40, 2)}).pack()
+    level.CreateObj("start", (-15, 0)).pack()
+    level.CreateObj("finish", (15, 0)).pack()
+    level.export("renamed.exolvl")
+"""
+
+from __future__ import annotations
+
+from .binary import Reader, Writer
+from .datetime_cs import CsDateTime
+from .errors import (
+    ExolvlError,
+    ImageError,
+    InvalidActionType,
+    InvalidDynamicType,
+    InvalidObjectPropertyType,
+    InvalidOldActionType,
+    InvalidStaticType,
+    InvalidTheme,
+    InvalidUuid,
+    UnexpectedEndOfFile,
+    WrongMagic,
+)
+from .gzip import GzipError, compress, extract, is_gzip
+from .types import (
+    ACTION_NAMES,
+    MAGIC,
+    Action,
+    ActionType,
+    Activator,
+    AuthorReplay,
+    Brush,
+    BrushGrid,
+    BrushId,
+    BrushObject,
+    CallParameter,
+    Color,
+    DynamicType,
+    EntityId,
+    Exolvl,
+    FunctionCall,
+    Image,
+    Layer,
+    LayerId,
+    LevelData,
+    LocalLevel,
+    NovaScript,
+    NovaValue,
+    Object,
+    ObjectProperty,
+    ObjectPropertyKind,
+    OldAction,
+    OldActionProperty,
+    OldActionType,
+    Parameter,
+    ParameterId,
+    Pattern,
+    PatternId,
+    Prefab,
+    PrefabId,
+    Script,
+    ScriptId,
+    StaticType,
+    Theme,
+    TileId,
+    Varint,
+    Variable,
+    VariableId,
+    Vec2,
+)
+from .builder import Level, ObjectBuilder
+from . import exolegacy, exoscript, exovar
+
+__version__ = "2.0.0"
+
+
+def init(settings=None, **kwargs) -> Level:
+    """Create a new level with optional settings.
+
+    ``exolvl.init(name="My level", laps=3)`` and
+    ``exolvl.init({"name": "My level", "laps": 3})`` are both accepted.
+    """
+    return Level.init(settings, **kwargs)
+
+
+def load(path, compressed=None) -> Level:
+    """Load a level from a file (auto-detects gzip compression)."""
+    return Level.load(path, compressed=compressed)
+
+
+def loads(data: bytes, compressed=None) -> Level:
+    """Load a level from bytes (auto-detects gzip compression)."""
+    return Level.from_bytes(data, compressed=compressed)
+
+
+__all__ = [
+    "ACTION_NAMES",
+    "Action",
+    "ActionType",
+    "Activator",
+    "AuthorReplay",
+    "Brush",
+    "BrushGrid",
+    "BrushId",
+    "BrushObject",
+    "CallParameter",
+    "Color",
+    "CsDateTime",
+    "DynamicType",
+    "EntityId",
+    "Exolvl",
+    "ExolvlError",
+    "FunctionCall",
+    "GzipError",
+    "Image",
+    "ImageError",
+    "InvalidActionType",
+    "InvalidDynamicType",
+    "InvalidObjectPropertyType",
+    "InvalidOldActionType",
+    "InvalidStaticType",
+    "InvalidTheme",
+    "InvalidUuid",
+    "Layer",
+    "LayerId",
+    "Level",
+    "ObjectBuilder",
+    "LevelData",
+    "LocalLevel",
+    "MAGIC",
+    "NovaScript",
+    "NovaValue",
+    "Object",
+    "ObjectProperty",
+    "ObjectPropertyKind",
+    "OldAction",
+    "OldActionProperty",
+    "OldActionType",
+    "Parameter",
+    "ParameterId",
+    "Pattern",
+    "PatternId",
+    "Prefab",
+    "PrefabId",
+    "Reader",
+    "Script",
+    "ScriptId",
+    "StaticType",
+    "Theme",
+    "TileId",
+    "UnexpectedEndOfFile",
+    "Varint",
+    "Variable",
+    "VariableId",
+    "Vec2",
+    "WrongMagic",
+    "Writer",
+    "compress",
+    "exolegacy",
+    "exoscript",
+    "exovar",
+    "extract",
+    "init",
+    "is_gzip",
+    "load",
+    "loads",
+]
