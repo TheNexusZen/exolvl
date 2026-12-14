@@ -32,7 +32,8 @@ exolvl = "exolvl.__main__:main"
 exopython = "exolvl.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/sillisia/exolvl"
+Homepage = "https://github.com/TheNexusZen/ExoPython"
+Upstream = "https://github.com/sillisia/exolvl"
 
 [tool.setuptools.packages.find]
 where = ["src"]
