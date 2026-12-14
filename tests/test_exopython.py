@@ -9,6 +9,17 @@ import exopython as exo
 from exopython import _context, scripts as exoscript, variables as exovar
 
 
+def test_init_title_and_settings_mapping() -> None:
+    lvl = exo.init("dict level", {"laps": 3, "theme": "halloween"})
+    assert lvl.local_level.level_name == "dict level"
+    assert lvl.local_level.laps == 3
+    assert lvl.level_data.theme is exolvl.Theme.HALLOWEEN
+
+    lvl = exo.init("named", settings={"name": "from settings", "laps": 4})
+    assert lvl.local_level.level_name == "from settings"
+    assert lvl.local_level.laps == 4
+
+
 def test_moving_platform_example(tmp_path) -> None:
     lvl = exo.init("Moving Platform")
     platform = exo.CreateObj("terrain", (0, 2)).settings({"Box": (6, 1)}).pack()

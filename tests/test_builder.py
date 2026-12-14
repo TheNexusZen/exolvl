@@ -58,6 +58,37 @@ def test_settings_mapping_and_kwargs() -> None:
     assert level.level_data.laps == 4
 
 
+def test_init_title_and_settings_dict() -> None:
+    level = exolvl.init(
+        "third",
+        {
+            "laps": 5,
+            "uuid": "11111111-2222-3333-4444-555555555555",
+        },
+    )
+    assert level.local_level.level_name == "third"
+    assert level.local_level.laps == 5
+    assert str(level.local_level.level_id) == "11111111-2222-3333-4444-555555555555"
+
+    overridden = exolvl.init("fourth", {"name": "override", "laps": 6})
+    assert overridden.local_level.level_name == "override"
+    assert overridden.local_level.laps == 6
+
+    merged = exolvl.init("fifth", {"laps": 7}, laps=8)
+    assert merged.local_level.laps == 8
+
+    keyword_only = exolvl.init(settings={"name": "sixth", "laps": 9})
+    assert keyword_only.local_level.level_name == "sixth"
+    assert keyword_only.local_level.laps == 9
+
+
+def test_module_level_save(tmp_path) -> None:
+    level = exolvl.init("saved")
+    path = tmp_path / "saved.exolvl"
+    exolvl.save(path, level)
+    assert exolvl.load(path).local_level.level_name == "saved"
+
+
 def test_unknown_setting_raises() -> None:
     level = exolvl.init()
     with pytest.raises(ValueError):

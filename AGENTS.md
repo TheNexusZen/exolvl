@@ -43,6 +43,12 @@ python -m exolvl decompile tests/data/1.exolvl -o /tmp/1.py
   bundled sample levels; see `TILE_IDS` in `builder.py`.
 - `exopython.init()` / `exopython.load()` set the current level; module-level
   `exopython.CreateObj()` delegates to it.
+- `init(name, settings_dict)` is the preferred creation API. Settings override
+  the positional name, and keyword arguments override settings.
+- Use `exolvl.init(...)` or `exopython.init(...)`, not `Exolvl.new()`, for new
+  levels; `Exolvl.new()` is the low-level constructor.
+- `exolvl.save(path, level)` is the module-level save helper.
+- `decompile(..., out_py=...)` is an alias for `output=`.
 - `@exoscript.func` inspects annotations (`exovar.ObjectSet`, etc.) and builds a
   function `NovaScript`; `exoscript.function(dict)` is the builder equivalent.
 - Variable and parameter references use the id in `NovaValue.int_value`.

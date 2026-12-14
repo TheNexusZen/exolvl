@@ -3,7 +3,7 @@
 The low-level :class:`~exolvl.types.exolvl.Exolvl` class mirrors the Rust
 data model. This module adds a small, chainable facade:
 
-    level = exolvl.init(name="My level")
+    level = exolvl.init("My level", {"laps": 3})
     level.CreateObj("terrain", (0, -2)).settings({"Box": (40, 2)}).pack()
     level.CreateObj("start", (-15, 0)).pack()
     level.CreateObj("finish", (15, 0)).pack()
@@ -140,15 +140,46 @@ def _to_csdatetime(value: Any) -> CsDateTime:
     raise TypeError(f"cannot convert {value!r} to a timestamp")
 
 
+def _merge_init_settings(
+    title_or_settings: Any = None,
+    settings: Optional[Mapping[str, Any]] = None,
+    kwargs: Optional[Mapping[str, Any]] = None,
+) -> dict[str, Any]:
+    values: dict[str, Any] = {}
+    if isinstance(title_or_settings, str):
+        values["name"] = title_or_settings
+    elif title_or_settings is not None:
+        if not isinstance(title_or_settings, Mapping):
+            raise TypeError("first argument must be a level name or settings mapping")
+        values.update(title_or_settings)
+    if settings is not None:
+        if not isinstance(settings, Mapping):
+            raise TypeError("settings must be a mapping")
+        values.update(settings)
+    if kwargs:
+        values.update(kwargs)
+    return values
+
+
 class Level(Exolvl):
     """An :class:`Exolvl` with a chainable editing API."""
 
     @classmethod
-    def init(cls, settings: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> "Level":
-        """Create an empty level and apply optional settings."""
+    def init(
+        cls,
+        title_or_settings: Any = None,
+        settings: Optional[Mapping[str, Any]] = None,
+        **kwargs: Any,
+    ) -> "Level":
+        """Create an empty level and apply optional settings.
+
+        Accepts ``init("Name", {"laps": 3})``, ``init({"name": "Name"})`` and
+        keyword arguments. Explicit settings override the positional name.
+        """
+        values = _merge_init_settings(title_or_settings, settings, kwargs)
         level = cls.new()
         level._ensure_default_layers()
-        level.settings(settings, **kwargs)
+        level.settings(values)
         return level
 
     def settings(self, settings: Optional[Mapping[str, Any]] = None, **kwargs: Any) -> "Level":

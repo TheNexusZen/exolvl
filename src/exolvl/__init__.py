@@ -84,13 +84,14 @@ from . import exolegacy, exoscript, exovar
 __version__ = "0.1.0"
 
 
-def init(settings=None, **kwargs) -> Level:
+def init(title_or_settings=None, settings=None, **kwargs) -> Level:
     """Create a new level with optional settings.
 
-    ``exolvl.init(name="My level", laps=3)`` and
-    ``exolvl.init({"name": "My level", "laps": 3})`` are both accepted.
+    ``exolvl.init("My level", {"laps": 3})``,
+    ``exolvl.init({"name": "My level", "laps": 3})`` and
+    ``exolvl.init(name="My level", laps=3)`` are all accepted.
     """
-    return Level.init(settings, **kwargs)
+    return Level.init(title_or_settings, settings, **kwargs)
 
 
 def load(path, compressed=None) -> Level:
@@ -101,6 +102,11 @@ def load(path, compressed=None) -> Level:
 def loads(data: bytes, compressed=None) -> Level:
     """Load a level from bytes (auto-detects gzip compression)."""
     return Level.from_bytes(data, compressed=compressed)
+def save(path, level, compress: bool = True) -> None:
+    """Save *level* to *path*."""
+    level.save(path, compress=compress)
+
+
 
 
 __all__ = [
@@ -158,6 +164,7 @@ __all__ = [
     "ScriptId",
     "StaticType",
     "Theme",
+    "save",
     "TileId",
     "UnexpectedEndOfFile",
     "Varint",

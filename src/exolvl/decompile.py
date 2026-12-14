@@ -455,41 +455,41 @@ def _emit_actions(
         lines.append(f"{indent}{target}.action({name!r}{suffix})")
 
 
-def _level_init_args(level: Exolvl) -> list[str]:
+def _level_init_settings(level: Exolvl) -> tuple[str, dict[str, str]]:
     local = level.local_level
     data = level.level_data
-    args = [repr(local.level_name), f"uuid={str(local.level_id)!r}"]
+    settings: dict[str, str] = {"uuid": repr(str(local.level_id))}
     if data.theme is not Theme.MOUNTAINS:
-        args.append(f"theme={data.theme.value!r}")
+        settings["theme"] = repr(data.theme.value)
     if data.laps != 1:
-        args.append(f"laps={data.laps!r}")
+        settings["laps"] = repr(data.laps)
     if data.gravity != Vec2(0.0, -75.0):
-        args.append(f"gravity={_fmt_vec2(data.gravity)}")
+        settings["gravity"] = _fmt_vec2(data.gravity)
     if data.author_time:
-        args.append(f"author_time={_fmt_duration(data.author_time)}")
+        settings["author_time"] = _fmt_duration(data.author_time)
     if data.gold_medal_time:
-        args.append(f"gold_medal_time={_fmt_duration(data.gold_medal_time)}")
+        settings["gold_medal_time"] = _fmt_duration(data.gold_medal_time)
     if data.silver_medal_time:
-        args.append(f"silver_medal_time={_fmt_duration(data.silver_medal_time)}")
+        settings["silver_medal_time"] = _fmt_duration(data.silver_medal_time)
     if data.author_lap_times:
-        args.append(
-            "author_lap_times=["
-            + ", ".join(_fmt_duration(item) for item in data.author_lap_times)
-            + "]"
+        settings["author_lap_times"] = (
+            "[" + ", ".join(_fmt_duration(item) for item in data.author_lap_times) + "]"
         )
     if local.private:
-        args.append("private=True")
+        settings["private"] = "True"
     if not local.nova_level:
-        args.append("nova_level=False")
+        settings["nova_level"] = "False"
     if local.serialization_version != 23:
-        args.append(f"serialization_version={local.serialization_version!r}")
+        settings["serialization_version"] = repr(local.serialization_version)
     if local.level_version != 1:
-        args.append(f"level_version={local.level_version!r}")
+        settings["level_version"] = repr(local.level_version)
     if local.thumbnail:
-        args.append(f"thumbnail={local.thumbnail!r}")
-    args.append(f"creation_date={_fmt_csdatetime(local.creation_date)}")
-    args.append(f"update_date={_fmt_csdatetime(local.update_date)}")
-    return args
+        settings["thumbnail"] = repr(local.thumbnail)
+    settings["creation_date"] = _fmt_csdatetime(local.creation_date)
+    settings["update_date"] = _fmt_csdatetime(local.update_date)
+    for name, value in _level_settings(level).items():
+        settings.setdefault(name, repr(value))
+    return local.level_name, settings
 
 
 def _level_settings(level: Exolvl) -> dict[str, Any]:
@@ -657,14 +657,19 @@ def decompile(
     *,
     export_path: Optional[str] = None,
     compress: Optional[bool] = None,
+    out_py: Optional[str] = None,
 ) -> str:
     """Decompile a level into Python source code.
 
     ``source`` may be a path, raw/gzipped bytes, a file-like object, or an
-    :class:`exolvl.Exolvl` instance. If ``output`` is given the code is written
-    there. The generated script exports to ``export_path`` (or a default
-    ``*_rebuilt.exolvl`` path).
+    :class:`exolvl.Exolvl` instance. If ``output`` (alias ``out_py``) is given
+    the code is written there. The generated script exports to ``export_path``
+    (or a default ``*_rebuilt.exolvl`` path).
     """
+    if out_py is not None:
+        if output is not None:
+            raise TypeError("pass only one of output and out_py")
+        output = out_py
     compressed = None
     source_label = "<level>"
     if isinstance(source, Exolvl):
@@ -698,19 +703,13 @@ def decompile(
         ")",
         "",
     ]
-    init_args = _level_init_args(level)
-    if len(init_args) <= 2:
-        lines.append(f"lvl = exo.init({', '.join(init_args)})")
-    else:
-        lines.append("lvl = exo.init(")
-        for arg in init_args:
-            lines.append(f"    {arg},")
-        lines.append(")")
+    level_name, init_settings = _level_init_settings(level)
+    lines.append("settings = {")
+    for key, expression in init_settings.items():
+        lines.append(f"    {key!r}: {expression},")
+    lines.append("}")
+    lines.append(f"lvl = exo.init({level_name!r}, settings)")
     lines.append("")
-    settings = _level_settings(level)
-    if settings:
-        lines.append(f"lvl.settings({settings!r})")
-        lines.append("")
     _emit_layers(level, lines)
     lines.append("")
     _emit_objects(level, lines)

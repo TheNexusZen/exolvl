@@ -73,10 +73,12 @@ def test_decompile_scripts_variables_medals_and_uuid(tmp_path: pathlib.Path) -> 
     rebuilt_path = tmp_path / "rebuilt.exolvl"
     code = decompile(path, export_path=str(rebuilt_path))
 
-    assert f"uuid={level_id!r}" in code
-    assert "author_time=1.234" in code
-    assert "gold_medal_time=2.0" in code
-    assert "silver_medal_time=3.0" in code
+    assert "settings = {" in code
+    assert f"'uuid': {level_id!r}" in code
+    assert "'author_time': 1.234" in code
+    assert "'gold_medal_time': 2.0" in code
+    assert "'silver_medal_time': 3.0" in code
+    assert "lvl = exo.init('Scripted', settings)" in code
     assert "exoscript.create('flash'" in code
     assert "call_id" in code
     assert ".repeat(" in code
@@ -170,6 +172,12 @@ def test_decompile_prefabs_brushes_patterns(tmp_path: pathlib.Path) -> None:
     original = exolvl.Exolvl.from_bytes(path.read_bytes())
     rebuilt = exolvl.Exolvl.from_bytes(rebuilt_path.read_bytes())
     assert rebuilt.to_bytes() == original.to_bytes()
+
+
+def test_decompile_out_py_alias(tmp_path: pathlib.Path) -> None:
+    output = tmp_path / "level.py"
+    code = decompile(DATA / "1.exolvl", out_py=str(output))
+    assert output.read_text(encoding="utf-8") == code
 
 
 def test_decompile_cli(tmp_path: pathlib.Path) -> None:

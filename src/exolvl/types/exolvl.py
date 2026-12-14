@@ -28,7 +28,11 @@ class Exolvl:
 
     @classmethod
     def new(cls, level_id: Optional[_uuid.UUID] = None) -> "Exolvl":
-        """Create an empty level, optionally with a specific UUID."""
+        """Low-level constructor for an empty level.
+
+        Prefer :func:`exolvl.init` or :func:`exopython.init` to create an
+        editable level with the builder API.
+        """
         if level_id is None:
             level_id = _uuid.uuid4()
         return cls(

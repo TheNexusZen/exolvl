@@ -28,16 +28,17 @@ exovar = variables
 __version__ = _exolvl.__version__
 
 
-def init(title_or_settings: Any = None, **kwargs: Any) -> Level:
+def init(
+    title_or_settings: Any = None,
+    settings: Any = None,
+    **kwargs: Any,
+) -> Level:
     """Create a level and make it the current level.
 
-    ``exo.init("Moving Platform")`` sets the level name. A settings mapping
-    and/or keyword arguments are also accepted.
+    ``exo.init("Moving Platform", {"laps": 3})``, ``exo.init("Moving
+    Platform")`` and ``exo.init(settings={"laps": 3})`` are all accepted.
     """
-    if isinstance(title_or_settings, str):
-        kwargs.setdefault("name", title_or_settings)
-        title_or_settings = None
-    level = Level.init(title_or_settings, **kwargs)
+    level = Level.init(title_or_settings, settings, **kwargs)
     set_level(level)
     scripts.reset_functions()
     return level
