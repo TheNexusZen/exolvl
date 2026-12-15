@@ -119,6 +119,34 @@ values, and `author`, `gold` and `silver` are aliases.
 
 ---
 
+## Standard Library
+
+`exopython.stdlib` ships a few reusable NovaScript functions:
+
+```python
+import exopython as exo
+from exopython import scripts as exoscript, stdlib
+
+platform = exo.CreateObj("terrain", (0, 2)).settings({"Box": (6, 1)}).pack()
+label = exo.CreateObj("text", (0, 6)).settings({"Text": "HI"}).pack()
+
+flash = stdlib.flash()
+pulse = stdlib.pulse()
+glide = stdlib.glide_between()
+banner = stdlib.banner()
+
+block = (
+    exoscript.block()
+    .call(flash, [platform], "#FF4D6D", "#00F5FF", wait=True)
+    .call(pulse, [platform], (1.5, 1.5), wait=True)
+    .call(glide, [platform], (0, 2), (5, 2), wait=True)
+    .call(banner, [label], "HELLO", "#FFE66D", wait=True)
+)
+exoscript.create("Demo").on(0).repeat(1, block).pack()
+```
+
+---
+
 ## Decompile a Level
 
 Turn an existing `.exolvl` back into editable Python:
@@ -149,6 +177,31 @@ exolvl decompile my_level.exolvl -o my_level.py
 
 ---
 
+## Inspect & Extract Assets
+
+```python
+import exolvl
+
+tree = exolvl.inspect_level("my_level.exolvl")
+print(tree["counts"])
+
+exolvl.extract_assets("my_level.exolvl", "assets/")
+```
+
+`inspect_level` returns a JSON-serializable view of the whole level. Large
+byte fields are summarized by size and hash; pass `include_data=True` to get
+base64 data instead. `extract_assets` writes embedded pattern frames and
+prefab images to the output directory.
+
+CLI shortcuts:
+
+```bash
+exolvl inspect my_level.exolvl --json
+exolvl extract-assets my_level.exolvl assets/
+```
+
+---
+
 ## Obfuscation
 
 Protect a level so only the machine that exported it can decompile readable
@@ -160,9 +213,8 @@ lvl.export("protected.exolvl", obfuscate=True)
 
 The level still loads in Exoracer. On the exporting machine,
 `exolvl.decompile(...)` returns the normal readable `exopython` code. On any
-other machine it returns a compile-only script: the script recreates the exact
-`.exolvl` file, but the level data is an unreadable base85 blob and cannot be
-edited.
+other machine it returns protected bytecode: the script recreates the exact
+`.exolvl` file, but the code is unreadable and cannot be edited.
 
 Obfuscation uses a local RSA-2048 key pair. The readable source is encrypted
 with AES-256-GCM, and the AES key is encrypted with the RSA public key. The
@@ -176,7 +228,9 @@ pip install "exolvl[obfuscate]"
 
 The encrypted payload is stored in the level's opaque author-replay field, so
 the original author replay may no longer play. After editing a protected level,
-export it again with `obfuscate=True` to refresh the encrypted source.
+export it again with `obfuscate=True` to refresh the encrypted source. The
+non-owner protected bytecode is tied to the Python version used to decompile
+it; regenerate it with the version you will run it with.
 
 Obfuscation protects the decompiled source, not the game data itself; it is
 not a substitute for server-side access control.
@@ -206,6 +260,16 @@ one-to-one (`Exolvl`, `LevelData`, `NovaScript`, `ActionType`, ...), which is
 useful when you need exact control or want to inspect a file without
 re-encoding it.
 
+Author replays can be parsed and rebuilt with `ParsedReplay`:
+
+```python
+replay = exolvl.ParsedReplay.from_bytes(level.author_replay.data)
+print(len(replay.frames), replay.total_time_ms)
+
+replay.add_frame(0.5, (1.0, 2.0), (0.0, 0.0), jump_pressed=True)
+level.author_replay.data = replay.to_bytes()
+```
+
 ---
 
 ## Command Line
@@ -215,7 +279,10 @@ exolvl info level.exolvl
 exolvl roundtrip level.exolvl
 exolvl extract level.exolvl raw.bin
 exolvl compress raw.bin level.exolvl
+exolvl inspect level.exolvl --json
+exolvl extract-assets level.exolvl assets/
 exolvl decompile level.exolvl -o level.py
+exolvl decompile level.exolvl -o protected.py --obfuscate
 ```
 
 ---

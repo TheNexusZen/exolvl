@@ -53,9 +53,19 @@ python -m exolvl decompile tests/data/1.exolvl -o /tmp/1.py
   RSA-2048 key and stores it in `author_replay.data`; the private key lives in
   `~/.exopy_keys.txt` (mode 0600).
 - `decompile` returns the stored source only when that private key is present;
-  otherwise it returns a compile-only base85 blob. `use_stored=False` does not
+  otherwise it returns protected bytecode. `use_stored=False` does not
   bypass the missing key.
 - Obfuscation requires the optional `cryptography` dependency.
+- Non-owner decompilation returns marshalled, zlib-compressed, XOR-packed
+  bytecode (`obfuscate.pack_protected_python`); it preserves the original
+  encrypted payload instead of re-keying the level.
+- `exolvl.tools` provides `inspect_level` and `extract_assets`.
+- `exolvl.replay` provides `ParsedReplay` and `ReplayFrame`.
+- `exopython.stdlib` provides `flash`, `pulse`, `glide_between`, and `banner`.
+- `exopython.scripts.Block` exposes the full action set, including camera,
+  particle, dialogue, border/secondary color, repeat-for-each, and raw actions.
+- `builder.TILE_IDS` includes start/finish/terrain/block/text/rect/
+  rect_outline/sprite/booster/pattern_quad/arc.
 - `@exoscript.func` inspects annotations (`exovar.ObjectSet`, etc.) and builds a
   function `NovaScript`; `exoscript.function(dict)` is the builder equivalent.
 - Variable and parameter references use the id in `NovaValue.int_value`.

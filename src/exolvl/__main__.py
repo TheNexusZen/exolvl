@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import pprint
 import sys
 from typing import Optional, Sequence
 
@@ -10,6 +12,7 @@ from .decompile import decompile as decompile_level
 from .gzip import compress as gzip_compress
 from .gzip import extract as gzip_extract
 from .gzip import is_gzip
+from .tools import extract_assets, inspect_level
 from .types.exolvl import Exolvl
 
 
@@ -85,13 +88,37 @@ def _compress(path: str, output: str) -> int:
     return 0
 
 
+def _inspect(path: str, as_json: bool, include_data: bool) -> int:
+    tree = inspect_level(path, include_data=include_data)
+    if as_json:
+        print(json.dumps(tree, indent=2))
+    else:
+        pprint.pprint(tree, width=100)
+    return 0
+
+
+def _extract_assets(path: str, output: str) -> int:
+    written = extract_assets(path, output)
+    for item in written:
+        print(item)
+    print(f"wrote {len(written)} asset(s) to {output}")
+    return 0
+
+
 def _decompile(
     path: str,
     output: Optional[str] = None,
     export_path: Optional[str] = None,
     compress: Optional[bool] = None,
+    obfuscate: bool = False,
 ) -> int:
-    code = decompile_level(path, output=output, export_path=export_path, compress=compress)
+    code = decompile_level(
+        path,
+        output=output,
+        export_path=export_path,
+        compress=compress,
+        export_obfuscate=obfuscate,
+    )
     if output:
         print(f"wrote {output}")
     else:
@@ -117,6 +144,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     compress.add_argument("file")
     compress.add_argument("output")
 
+    inspect = subparsers.add_parser("inspect", help="print the parsed level tree")
+    inspect.add_argument("file")
+    inspect.add_argument("--json", action="store_true", help="emit JSON instead of pretty text")
+    inspect.add_argument("--include-data", action="store_true", help="include base64 byte fields")
+
+    assets = subparsers.add_parser(
+        "extract-assets", help="write embedded pattern and prefab images to a directory"
+    )
+    assets.add_argument("file")
+    assets.add_argument("output")
+
     decompile_parser = subparsers.add_parser(
         "decompile", help="convert a level into editable exopython code"
     )
@@ -130,6 +168,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     compression = decompile_parser.add_mutually_exclusive_group()
     compression.add_argument("--compress", dest="compress", action="store_true", default=None)
     compression.add_argument("--no-compress", dest="compress", action="store_false")
+    decompile_parser.add_argument(
+        "--obfuscate",
+        action="store_true",
+        help="make the generated code re-obfuscate the rebuilt level",
+    )
 
     args = parser.parse_args(argv)
     if args.command == "info":
@@ -140,8 +183,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return _extract(args.file, args.output)
     if args.command == "compress":
         return _compress(args.file, args.output)
+    if args.command == "inspect":
+        return _inspect(args.file, args.json, args.include_data)
+    if args.command == "extract-assets":
+        return _extract_assets(args.file, args.output)
     if args.command == "decompile":
-        return _decompile(args.file, args.output, args.export_path, args.compress)
+        return _decompile(
+            args.file,
+            args.output,
+            args.export_path,
+            args.compress,
+            args.obfuscate,
+        )
     parser.error(f"unknown command: {args.command}")
     return 2
 

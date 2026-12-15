@@ -629,7 +629,11 @@ def _emit_scripts(level: Exolvl, lines: list[str]) -> None:
         lines.append("")
 
 
-def _emit_extras(level: Exolvl, lines: list[str]) -> None:
+def _emit_extras(
+    level: Exolvl,
+    lines: list[str],
+    strip_payload_data: bool = True,
+) -> None:
     data = level.level_data
     if data.prefabs:
         lines.append(f"lvl.level_data.prefabs = {_py_repr(data.prefabs)}")
@@ -639,7 +643,9 @@ def _emit_extras(level: Exolvl, lines: list[str]) -> None:
         lines.append(f"lvl.level_data.patterns = {_py_repr(data.patterns)}")
     from .obfuscate import strip_payload
 
-    replay_data = strip_payload(level.author_replay.data)
+    replay_data = level.author_replay.data
+    if strip_payload_data:
+        replay_data = strip_payload(replay_data)
     if replay_data:
         lines.append(f"lvl.author_replay.data = {replay_data!r}")
 
@@ -691,10 +697,11 @@ def decompile(
     (or a default ``*_rebuilt.exolvl`` path).
 
     Obfuscated levels return their stored readable source when the local
-    private key is available. Otherwise they always return a compile-only
-    base85 blob. With the key, ``use_stored=False`` decompiles the level data
-    instead of returning the stored source, and ``export_obfuscate=True``
-    makes the generated script re-obfuscate.
+    private key is available. Otherwise they return protected bytecode that
+    recreates the level but cannot be edited as source. With the key,
+    ``use_stored=False`` decompiles the level data instead of returning the
+    stored source, and ``export_obfuscate=True`` makes the generated script
+    re-obfuscate.
     """
     if out_py is not None:
         if output is not None:
@@ -722,13 +729,33 @@ def decompile(
     if export_path is None:
         export_path = _default_export_path(source, output)
 
-    from .obfuscate import compile_only_script, is_obfuscated, readable_source
+    from .obfuscate import (
+        compile_only_script,
+        is_obfuscated,
+        pack_protected_python,
+        readable_source,
+    )
 
     if is_obfuscated(level):
         stored = readable_source(level)
         if stored is None:
-            # No local private key: never expose the readable level data.
-            code = compile_only_script(level, str(export_path))
+            # No local private key: pack the generated code as executable
+            # bytecode. Keep the original encrypted payload intact so the
+            # rebuilt level is protected by the original owner key.
+            readable = _generate_code(
+                level,
+                source_label,
+                str(export_path),
+                bool(compress),
+                False,
+                strip_payload_data=False,
+            )
+            try:
+                code = pack_protected_python(
+                    readable, str(level.local_level.level_id)
+                )
+            except Exception:
+                code = compile_only_script(level, str(export_path))
             if output is not None:
                 with open(output, "w", encoding="utf-8") as handle:
                     handle.write(code)
@@ -745,6 +772,27 @@ def decompile(
                     handle.write(code)
             return code
 
+    code = _generate_code(
+        level,
+        source_label,
+        str(export_path),
+        bool(compress),
+        export_obfuscate,
+    )
+    if output is not None:
+        with open(output, "w", encoding="utf-8") as handle:
+            handle.write(code)
+    return code
+
+
+def _generate_code(
+    level: Exolvl,
+    source_label: str,
+    export_path: str,
+    compress: bool,
+    export_obfuscate: bool,
+    strip_payload_data: bool = True,
+) -> str:
     lines = [
         f"# Decompiled from {source_label}",
         "import exolvl",
@@ -770,19 +818,15 @@ def decompile(
     _emit_variables(level, lines)
     lines.append("")
     _emit_scripts(level, lines)
-    _emit_extras(level, lines)
+    _emit_extras(level, lines, strip_payload_data=strip_payload_data)
     lines.append("")
-    export_call = f"lvl.export({str(export_path)!r}, compress={bool(compress)!r}"
+    export_call = f"lvl.export({export_path!r}, compress={compress!r}"
     if export_obfuscate:
         export_call += ", obfuscate=True"
     export_call += ")"
     lines.append(export_call)
     lines.append("")
-    code = "\n".join(lines)
-    if output is not None:
-        with open(output, "w", encoding="utf-8") as handle:
-            handle.write(code)
-    return code
+    return "\n".join(lines)
 
 
 __all__ = ["decompile"]

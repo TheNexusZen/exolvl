@@ -78,7 +78,7 @@ def test_owner_can_decompile_and_key_store_is_private(
     assert rebuilt.level_data.objects == loaded.level_data.objects
 
 
-def test_other_machine_gets_compile_only_blob(
+def test_other_machine_gets_protected_bytecode(
     tmp_path: pathlib.Path,
     key_store: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -91,14 +91,15 @@ def test_other_machine_gets_compile_only_blob(
     monkeypatch.setattr(obfuscate, "KEY_STORE", tmp_path / "other_keys.txt")
     rebuilt_path = tmp_path / "other_rebuilt.exolvl"
     code = decompile(path, export_path=str(rebuilt_path))
-    assert "base64.b85decode" in code
+    assert "ExoPython protected bytecode" in code
+    assert "_b.b85decode" in code
     assert "exo.init" not in code
     assert "settings = {" not in code
     assert "EXOLVL_OBF1" not in code
 
     # use_stored=False must not bypass the missing private key.
     bypass = decompile(path, export_path=str(rebuilt_path), use_stored=False)
-    assert "base64.b85decode" in bypass
+    assert "ExoPython protected bytecode" in bypass
     assert "exo.init" not in bypass
 
     _run(code)

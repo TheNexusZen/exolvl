@@ -18,7 +18,7 @@ import exolvl as _exolvl
 from exolvl import *  # noqa: F401,F403
 from exolvl import Level, ObjectBuilder
 
-from . import legacy, scripts, variables
+from . import legacy, scripts, stdlib, variables
 from ._context import get_level, set_level
 
 exolegacy = legacy
@@ -100,6 +100,7 @@ __all__ = sorted(
             "loads",
             "scripts",
             "settings",
+            "stdlib",
             "variables",
         ]
     )

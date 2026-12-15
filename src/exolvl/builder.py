@@ -40,6 +40,13 @@ TILE_IDS = {
     "terrain": 1078723247,
     "block": -1162017657,
     "tile": -1162017657,
+    "text": 589791300,
+    "rect": -1718767673,
+    "rect_outline": -168878848,
+    "sprite": 1718870758,
+    "booster": 968991814,
+    "pattern_quad": -319845761,
+    "arc": 2044847310,
 }
 
 _PROPERTY_NAME_MAP: dict[str, int] = {
@@ -431,7 +438,7 @@ class Level(Exolvl):
 
         With ``obfuscate=True`` the readable source is encrypted with the
         local RSA-2048 key and stored in the level. Other machines can only
-        decompile it to a compile-only blob.
+        decompile it to protected bytecode.
         """
         if obfuscate:
             from .decompile import decompile

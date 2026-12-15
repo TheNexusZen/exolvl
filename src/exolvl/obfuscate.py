@@ -3,17 +3,19 @@
 A level exported with ``obfuscate=True`` carries an encrypted copy of its
 readable decompiled source in the opaque author-replay byte vector. The
 private key is kept in ``~/.exopy_keys.txt`` on the exporting machine, so only
-that machine can recover the readable source. Other machines get a
-compile-only base85 blob that recreates the exact ``.exolvl`` file but cannot
-be edited.
+that machine can recover the readable source. Other machines get protected
+bytecode that recreates the exact ``.exolvl`` file but cannot be edited.
 """
 
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
+import marshal
 import os
 import stat
+import zlib
 from pathlib import Path
 from typing import Any, Optional
 
@@ -208,6 +210,27 @@ def readable_source(level: Any) -> Optional[str]:
     return _decrypt_source(payload)
 
 
+def pack_protected_python(code: str, seed: str) -> str:
+    """Pack generated Python into unreadable executable bytecode.
+
+    The result runs the original code but cannot be edited as source. It is
+    Python-version-specific because it stores marshalled bytecode.
+    """
+    bytecode = marshal.dumps(compile(code, "<exolvl>", "exec"))
+    key = hashlib.sha256(seed.encode("utf-8")).digest()[:16]
+    raw = zlib.compress(bytecode, 9)
+    xored = bytes(value ^ key[index % len(key)] for index, value in enumerate(raw))
+    blob = base64.b85encode(xored).decode("ascii")
+    return (
+        "# ExoPython protected bytecode.\n"
+        "# This script recreates the level, but the code is not readable or editable.\n"
+        "import base64 as _b, marshal as _m, zlib as _z\n"
+        f"_k=bytes.fromhex('{key.hex()}')\n"
+        f"_d=_b.b85decode(b'{blob}')\n"
+        "exec(_m.loads(_z.decompress(bytes(x^_k[i%len(_k)] for i,x in enumerate(_d)))))\n"
+    )
+
+
 def compile_only_script(level: Any, export_path: str) -> str:
     """Build a runnable script containing an unreadable level blob."""
     blob = base64.b85encode(level.to_bytes(compress=True)).decode("ascii")
@@ -232,6 +255,7 @@ __all__ = [
     "compile_only_script",
     "extract_payload",
     "is_obfuscated",
+    "pack_protected_python",
     "protect_level",
     "readable_source",
     "strip_payload",

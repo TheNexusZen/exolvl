@@ -78,8 +78,10 @@ from .types import (
     Vec2,
 )
 from .builder import Level, ObjectBuilder
+from .replay import ParsedReplay, ReplayFrame
 from .decompile import decompile
 from . import exolegacy, exoscript, exovar, obfuscate
+from .tools import extract_assets, inspect_level
 
 __version__ = "0.1.0"
 
@@ -156,11 +158,13 @@ __all__ = [
     "OldActionType",
     "Parameter",
     "ParameterId",
+    "ParsedReplay",
     "Pattern",
     "PatternId",
     "Prefab",
     "PrefabId",
     "Reader",
+    "ReplayFrame",
     "Script",
     "ScriptId",
     "StaticType",
@@ -179,7 +183,9 @@ __all__ = [
     "exoscript",
     "exovar",
     "extract",
+    "extract_assets",
     "init",
+    "inspect_level",
     "is_gzip",
     "load",
     "loads",

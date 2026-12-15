@@ -689,6 +689,271 @@ class Block:
     def set_direction(self, target_objects: Any, direction: Any, wait: bool = False) -> "Block":
         return self._add("SetDirection", wait=wait, target_objects=target_objects, direction=direction)
 
+    def reset_object(self, target_objects: Any, wait: bool = False) -> "Block":
+        return self._add("ResetObject", wait=wait, target_objects=target_objects)
+
+    def set_secondary_color(
+        self,
+        target_objects: Any,
+        color: Any,
+        duration: float = 0.0,
+        easing: Any = 0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add(
+            "SetSecondaryColor",
+            wait=wait,
+            target_objects=target_objects,
+            color=color,
+            duration=duration,
+            easing=easing,
+        )
+
+    def set_secondary_transparency(
+        self,
+        target_objects: Any,
+        transparency: Any,
+        duration: float = 0.0,
+        easing: Any = 0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add(
+            "SetSecondaryTransparency",
+            wait=wait,
+            target_objects=target_objects,
+            transparency=transparency,
+            duration=duration,
+            easing=easing,
+        )
+
+    def set_border_color(
+        self,
+        target_objects: Any,
+        color: Any,
+        duration: float = 0.0,
+        easing: Any = 0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add(
+            "SetBorderColor",
+            wait=wait,
+            target_objects=target_objects,
+            color=color,
+            duration=duration,
+            easing=easing,
+        )
+
+    def set_border_transparency(
+        self,
+        target_objects: Any,
+        transparency: Any,
+        duration: float = 0.0,
+        easing: Any = 0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add(
+            "SetBorderTransparency",
+            wait=wait,
+            target_objects=target_objects,
+            transparency=transparency,
+            duration=duration,
+            easing=easing,
+        )
+
+    def rotate_around(
+        self,
+        target_objects: Any,
+        pivot: Any,
+        rotation: Any,
+        global_: bool = True,
+        rotate_target: bool = True,
+        duration: float = 0.0,
+        easing: Any = 0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add(
+            "RotateAround",
+            wait=wait,
+            target_objects=target_objects,
+            pivot=pivot,
+            rotation=rotation,
+            **{"global": global_},
+            rotate_target=rotate_target,
+            duration=duration,
+            easing=easing,
+        )
+
+    def camera_follow_player(self, wait: bool = False) -> "Block":
+        return self._add("CameraFollowPlayer", wait=wait)
+
+    def camera_zoom_reset(
+        self,
+        duration: float = 0.0,
+        easing: Any = 0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add("CameraZoomReset", wait=wait, duration=duration, easing=easing)
+
+    def camera_offset(
+        self,
+        offset: Any,
+        duration: float = 0.0,
+        easing: Any = 0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add(
+            "CameraOffset",
+            wait=wait,
+            offset=offset,
+            duration=duration,
+            easing=easing,
+        )
+
+    def camera_offset_reset(
+        self,
+        duration: float = 0.0,
+        easing: Any = 0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add(
+            "CameraOffsetReset",
+            wait=wait,
+            duration=duration,
+            easing=easing,
+        )
+
+    def set_cinematic(self, enabled: Any, wait: bool = False) -> "Block":
+        return self._add("SetCinematic", wait=wait, enabled=enabled)
+
+    def set_input_enabled(self, enabled: Any, wait: bool = False) -> "Block":
+        return self._add("SetInputEnabled", wait=wait, enabled=enabled)
+
+    def set_timer_enabled(self, enabled: Any, wait: bool = False) -> "Block":
+        return self._add("SetTimerEnabled", wait=wait, enabled=enabled)
+
+    def game_text(
+        self,
+        text: Any,
+        duration: float = 2.0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add("GameTextShow", wait=wait, text=text, duration=duration)
+
+    def dialogue_show(
+        self,
+        text: Any,
+        position: Any = (0.0, 0.0),
+        reverse_direction: Any = False,
+        duration: float = 3.0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add(
+            "DialogueShow",
+            wait=wait,
+            text=text,
+            position=position,
+            reverse_direction=reverse_direction,
+            duration=duration,
+        )
+
+    def stop_script(self, script: Any, wait: bool = False) -> "Block":
+        return self._add("StopScript", wait=wait, script=script)
+
+    def repeat_for_each(
+        self,
+        target_objects: Any,
+        block: "Block",
+        wait: bool = True,
+        closed: bool = False,
+    ) -> "Block":
+        return self._add(
+            "RepeatForEachObject",
+            wait=wait,
+            closed=closed,
+            actions=block.actions,
+            target_objects=target_objects,
+        )
+
+    def stop_sound(
+        self,
+        sound_instance: Any,
+        fade_out: float = 0.0,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add(
+            "StopSound",
+            wait=wait,
+            sound_instance=sound_instance,
+            fade_out=fade_out,
+        )
+
+    def play_particles(self, target_objects: Any, wait: bool = False) -> "Block":
+        return self._add(
+            "PlayParticleSystem",
+            wait=wait,
+            target_objects=target_objects,
+        )
+
+    def stop_particles(
+        self,
+        target_objects: Any,
+        clear: Any = False,
+        wait: bool = False,
+    ) -> "Block":
+        return self._add(
+            "StopParticleSystem",
+            wait=wait,
+            target_objects=target_objects,
+            clear=clear,
+        )
+
+    def create_object(
+        self,
+        prefab: Any,
+        position: Any = (0.0, 0.0),
+        foreground: Any = False,
+        wait: bool = False,
+    ) -> "Block":
+        return self.object_create(prefab, position, foreground, wait=wait)
+
+    def delete_object(self, target_objects: Any, wait: bool = False) -> "Block":
+        return self.object_delete(target_objects, wait=wait)
+
+    def run_script(self, script: Any, wait: bool = False) -> "Block":
+        return self._add("RunScript", wait=wait, script=script)
+
+    def raw_action(
+        self,
+        action_id: int,
+        *fields: Any,
+        wait: bool = False,
+        closed: bool = False,
+    ) -> "Block":
+        try:
+            name, schema = _ACTION_FIELDS[int(action_id)]
+        except KeyError as exc:
+            raise ValueError(f"unknown action id: {action_id}") from exc
+        if len(fields) != len(schema):
+            raise TypeError(
+                f"action {name!r} expects {len(schema)} field(s), got {len(fields)}"
+            )
+        return self._add(
+            name,
+            wait=wait,
+            closed=closed,
+            **{field: value for (field, _), value in zip(schema, fields)},
+        )
+
+    def if_else(
+        self,
+        condition: Any,
+        if_block: "Block",
+        else_block: Optional["Block"] = None,
+        wait: bool = True,
+        closed: bool = False,
+    ) -> "Block":
+        return self.if_(condition, if_block, else_block, wait=wait, closed=closed)
+
     def camera_pan(
         self,
         position: Any,
