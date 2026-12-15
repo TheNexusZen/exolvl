@@ -1,4 +1,4 @@
-# ExoPython (`exolvl`)
+# ExoLevel (`exolvl`)
 
 Write, decompile, and script Exoracer (`.exolvl`) levels in Python.
 
