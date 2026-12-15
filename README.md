@@ -13,6 +13,8 @@ The `exolvl` distribution contains two importable packages:
 pip install exolvl
 # Optional Pillow support for image conversion:
 pip install "exolvl[images]"
+# Optional RSA/AES level obfuscation:
+pip install "exolvl[obfuscate]"
 ```
 
 ---
@@ -144,6 +146,40 @@ CLI shortcut:
 ```bash
 exolvl decompile my_level.exolvl -o my_level.py
 ```
+
+---
+
+## Obfuscation
+
+Protect a level so only the machine that exported it can decompile readable
+Python:
+
+```python
+lvl.export("protected.exolvl", obfuscate=True)
+```
+
+The level still loads in Exoracer. On the exporting machine,
+`exolvl.decompile(...)` returns the normal readable `exopython` code. On any
+other machine it returns a compile-only script: the script recreates the exact
+`.exolvl` file, but the level data is an unreadable base85 blob and cannot be
+edited.
+
+Obfuscation uses a local RSA-2048 key pair. The readable source is encrypted
+with AES-256-GCM, and the AES key is encrypted with the RSA public key. The
+private key is stored in `~/.exopy_keys.txt` with owner-only permissions.
+Back it up: losing it means losing readable decompilation. Install the
+optional dependency with:
+
+```bash
+pip install "exolvl[obfuscate]"
+```
+
+The encrypted payload is stored in the level's opaque author-replay field, so
+the original author replay may no longer play. After editing a protected level,
+export it again with `obfuscate=True` to refresh the encrypted source.
+
+Obfuscation protects the decompiled source, not the game data itself; it is
+not a substitute for server-side access control.
 
 ---
 

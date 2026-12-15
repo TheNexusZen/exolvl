@@ -49,6 +49,13 @@ python -m exolvl decompile tests/data/1.exolvl -o /tmp/1.py
   levels; `Exolvl.new()` is the low-level constructor.
 - `exolvl.save(path, level)` is the module-level save helper.
 - `decompile(..., out_py=...)` is an alias for `output=`.
+- `export(..., obfuscate=True)` encrypts the readable source with a local
+  RSA-2048 key and stores it in `author_replay.data`; the private key lives in
+  `~/.exopy_keys.txt` (mode 0600).
+- `decompile` returns the stored source only when that private key is present;
+  otherwise it returns a compile-only base85 blob. `use_stored=False` does not
+  bypass the missing key.
+- Obfuscation requires the optional `cryptography` dependency.
 - `@exoscript.func` inspects annotations (`exovar.ObjectSet`, etc.) and builds a
   function `NovaScript`; `exoscript.function(dict)` is the builder equivalent.
 - Variable and parameter references use the id in `NovaValue.int_value`.

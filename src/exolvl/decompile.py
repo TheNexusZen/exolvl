@@ -637,8 +637,30 @@ def _emit_extras(level: Exolvl, lines: list[str]) -> None:
         lines.append(f"lvl.level_data.brushes = {_py_repr(data.brushes)}")
     if data.patterns:
         lines.append(f"lvl.level_data.patterns = {_py_repr(data.patterns)}")
-    if level.author_replay.data:
-        lines.append(f"lvl.author_replay.data = {level.author_replay.data!r}")
+    from .obfuscate import strip_payload
+
+    replay_data = strip_payload(level.author_replay.data)
+    if replay_data:
+        lines.append(f"lvl.author_replay.data = {replay_data!r}")
+
+
+def _rewrite_export_call(
+    code: str,
+    export_path: str,
+    compress: bool,
+    export_obfuscate: bool,
+) -> str:
+    lines = code.rstrip("\n").splitlines()
+    for index in range(len(lines) - 1, -1, -1):
+        if lines[index].startswith("lvl.export("):
+            keep_obfuscate = "obfuscate=True" in lines[index]
+            call = f"lvl.export({export_path!r}, compress={compress!r}"
+            if keep_obfuscate or export_obfuscate:
+                call += ", obfuscate=True"
+            call += ")"
+            lines[index] = call
+            break
+    return "\n".join(lines) + "\n"
 
 
 def _default_export_path(source: Any, output: Optional[str]) -> str:
@@ -658,6 +680,8 @@ def decompile(
     export_path: Optional[str] = None,
     compress: Optional[bool] = None,
     out_py: Optional[str] = None,
+    use_stored: bool = True,
+    export_obfuscate: bool = False,
 ) -> str:
     """Decompile a level into Python source code.
 
@@ -665,6 +689,12 @@ def decompile(
     :class:`exolvl.Exolvl` instance. If ``output`` (alias ``out_py``) is given
     the code is written there. The generated script exports to ``export_path``
     (or a default ``*_rebuilt.exolvl`` path).
+
+    Obfuscated levels return their stored readable source when the local
+    private key is available. Otherwise they always return a compile-only
+    base85 blob. With the key, ``use_stored=False`` decompiles the level data
+    instead of returning the stored source, and ``export_obfuscate=True``
+    makes the generated script re-obfuscate.
     """
     if out_py is not None:
         if output is not None:
@@ -691,6 +721,29 @@ def decompile(
         compress = True if compressed is None else compressed
     if export_path is None:
         export_path = _default_export_path(source, output)
+
+    from .obfuscate import compile_only_script, is_obfuscated, readable_source
+
+    if is_obfuscated(level):
+        stored = readable_source(level)
+        if stored is None:
+            # No local private key: never expose the readable level data.
+            code = compile_only_script(level, str(export_path))
+            if output is not None:
+                with open(output, "w", encoding="utf-8") as handle:
+                    handle.write(code)
+            return code
+        if use_stored:
+            code = _rewrite_export_call(
+                stored,
+                str(export_path),
+                bool(compress),
+                export_obfuscate,
+            )
+            if output is not None:
+                with open(output, "w", encoding="utf-8") as handle:
+                    handle.write(code)
+            return code
 
     lines = [
         f"# Decompiled from {source_label}",
@@ -719,7 +772,11 @@ def decompile(
     _emit_scripts(level, lines)
     _emit_extras(level, lines)
     lines.append("")
-    lines.append(f"lvl.export({str(export_path)!r}, compress={bool(compress)!r})")
+    export_call = f"lvl.export({str(export_path)!r}, compress={bool(compress)!r}"
+    if export_obfuscate:
+        export_call += ", obfuscate=True"
+    export_call += ")"
+    lines.append(export_call)
     lines.append("")
     code = "\n".join(lines)
     if output is not None:

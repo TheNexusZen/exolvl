@@ -79,7 +79,7 @@ from .types import (
 )
 from .builder import Level, ObjectBuilder
 from .decompile import decompile
-from . import exolegacy, exoscript, exovar
+from . import exolegacy, exoscript, exovar, obfuscate
 
 __version__ = "0.1.0"
 
@@ -150,6 +150,7 @@ __all__ = [
     "Object",
     "ObjectProperty",
     "ObjectPropertyKind",
+    "obfuscate",
     "OldAction",
     "OldActionProperty",
     "OldActionType",

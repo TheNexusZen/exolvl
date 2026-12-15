@@ -25,7 +25,8 @@ dependencies = []
 
 [project.optional-dependencies]
 images = ["Pillow>=9.0"]
-dev = ["pytest>=7.0", "build>=1.0"]
+obfuscate = ["cryptography>=41"]
+dev = ["pytest>=7.0", "build>=1.0", "cryptography>=41"]
 
 [project.scripts]
 exolvl = "exolvl.__main__:main"

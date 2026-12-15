@@ -12,6 +12,7 @@ data model. This module adds a small, chainable facade:
 
 from __future__ import annotations
 
+import os
 import uuid as _uuid
 from collections.abc import Mapping
 from datetime import datetime, timedelta
@@ -420,8 +421,40 @@ class Level(Exolvl):
 
     create_obj = CreateObj
 
-    def export(self, path: Any, compress: bool = True) -> None:
-        """Write the level to *path* (gzip compressed by default)."""
+    def export(
+        self,
+        path: Any,
+        compress: bool = True,
+        obfuscate: bool = False,
+    ) -> None:
+        """Write the level to *path* (gzip compressed by default).
+
+        With ``obfuscate=True`` the readable source is encrypted with the
+        local RSA-2048 key and stored in the level. Other machines can only
+        decompile it to a compile-only blob.
+        """
+        if obfuscate:
+            from .decompile import decompile
+            from .obfuscate import protect_level, strip_payload
+
+            export_target = (
+                os.fspath(path)
+                if isinstance(path, (str, os.PathLike))
+                else "protected_rebuilt.exolvl"
+            )
+            original_replay = self.author_replay.data
+            self.author_replay.data = strip_payload(original_replay)
+            try:
+                source = decompile(
+                    self,
+                    export_path=export_target,
+                    compress=compress,
+                    use_stored=False,
+                    export_obfuscate=True,
+                )
+            finally:
+                self.author_replay.data = original_replay
+            protect_level(self, source)
         self.save(path, compress=compress)
 
     def _ensure_default_layers(self) -> None:

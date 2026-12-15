@@ -78,9 +78,9 @@ def settings(settings: Any = None, **kwargs: Any) -> Level:
     return current_level().settings(settings, **kwargs)
 
 
-def export(path: Any, compress: bool = True) -> None:
+def export(path: Any, compress: bool = True, obfuscate: bool = False) -> None:
     """Export the current level to *path*."""
-    current_level().export(path, compress=compress)
+    current_level().export(path, compress=compress, obfuscate=obfuscate)
 
 
 __all__ = sorted(
